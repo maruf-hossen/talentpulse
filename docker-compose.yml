@@ -1,0 +1,70 @@
+services:
+  minio:
+    image: minio/minio:latest
+    container_name: tp_minio
+    ports: ["9000:9000", "9001:9001"]
+    environment:
+      MINIO_ROOT_USER: dev_user
+      MINIO_ROOT_PASSWORD: DevPassword123!
+    volumes: ["minio_data:/data"]
+    command: server /data --console-address ":9001"
+    restart: always
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: tp_postgres
+    ports: ["5432:5432"]
+    environment:
+      POSTGRES_USER: analytics_user
+      POSTGRES_PASSWORD: DevWarehousePassword2026!
+      POSTGRES_DB: talentpulse
+    volumes: ["postgres_data:/var/lib/postgresql/data"]
+    restart: always
+
+  superset:
+    image: apache/superset:latest
+    container_name: tp_superset
+    ports: ["8088:8088"]
+    environment:
+      SUPERSET_SECRET_KEY: 'local_dev_secret_key_talentpulse'
+      EXTRA_PIP_PACKAGES: 'psycopg2-binary'
+    volumes:
+      - ./docker/superset_config.py:/app/pythonpath/superset_config.py
+    depends_on: [postgres]
+    restart: always
+
+  app:
+    build:
+      context: .
+      dockerfile: docker/app.Dockerfile
+    container_name: tp_app
+    ports: ["8000:8000"]
+    environment:
+      DB_HOST: postgres
+      DB_NAME: talentpulse
+      DB_USER: analytics_user
+      DB_PASSWORD: DevWarehousePassword2026!
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: dev_user
+      MINIO_SECRET_KEY: DevPassword123!
+      MINIO_BUCKET: talentpulse-lake
+      LLM_BASE_URL: http://llama:8080/v1
+      LLM_MODEL: local-3b
+    depends_on: [postgres, minio, llama]
+    restart: always
+
+  llama:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    container_name: tp_llama
+    ports: ["8080:8080"]
+    volumes:
+      - ./models:/models
+    command: >
+      -m /models/model.gguf
+      --host 0.0.0.0 --port 8080
+      -c 4096 -t 4
+    restart: always
+
+volumes:
+  minio_data:
+  postgres_data:

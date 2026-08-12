@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>TalentPulse</title>
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  :root{--bg:#0f1115;--card:#1a1d24;--border:#2a2e38;--text:#e6e8ec;--muted:#9aa0ac;--accent:#5b8def;--green:#3fb27f;--red:#e2544f;}
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);}
+  .wrap{max-width:1000px;margin:0 auto;padding:24px 20px;}
+  h1{font-size:22px;font-weight:600;margin:0;}
+  .sub{color:var(--muted);font-size:14px;margin:2px 0 20px;}
+  .tabs{display:flex;gap:8px;margin-bottom:20px;}
+  .tab{padding:8px 16px;border-radius:8px;border:1px solid var(--border);cursor:pointer;font-size:14px;background:transparent;color:var(--text);}
+  .tab.on{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px;}
+  .stat{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px 16px;}
+  .stat .n{font-size:26px;font-weight:600;} .stat .l{color:var(--muted);font-size:12px;}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px 18px;margin-bottom:16px;}
+  .card h2{font-size:15px;font-weight:600;margin:0 0 12px;}
+  input,select{background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px 10px;font-size:14px;}
+  button{background:var(--accent);border:none;color:#fff;border-radius:8px;padding:9px 16px;font-size:14px;cursor:pointer;}
+  button:disabled{opacity:.5;cursor:not-allowed;}
+  button.ghost{background:transparent;border:1px solid var(--border);color:var(--text);}
+  .row{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap;}
+  .barrow{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:14px;}
+  .bartrack{flex:1;height:8px;background:var(--bg);border-radius:4px;overflow:hidden;}
+  .barfill{height:100%;background:var(--accent);}
+  .pill{display:inline-block;font-size:11px;padding:2px 8px;border-radius:6px;background:rgba(91,141,239,.15);color:#9dbef0;margin:2px 4px 2px 0;}
+  .jobrow{border-top:1px solid var(--border);padding:12px 0;} .jobrow:first-child{border-top:none;}
+  .mini{color:var(--muted);font-size:12px;}
+  .src{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--border);}
+  .src:first-child{border-top:none;}
+  .badge{font-size:11px;padding:3px 8px;border-radius:6px;}
+  .b-on{background:rgba(63,178,127,.15);color:var(--green);} .b-off{background:rgba(154,160,172,.15);color:var(--muted);}
+  .st-inserted{color:var(--green);} .st-failed{color:var(--red);} .st-skipped_dup{color:var(--muted);}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useCallback}=React;
+const api=(p)=>fetch(p).then(r=>r.json());
+
+function Stats(){
+  const [s,setS]=useState(null);
+  useEffect(()=>{const f=()=>api("/api/stats").then(setS);f();const t=setInterval(f,5000);return()=>clearInterval(t);},[]);
+  const cells=[["Jobs",s?.jobs],["Skills",s?.skills],["Companies",s?.companies],["Active sources",s?.active_sources]];
+  return <div className="grid">{cells.map(([l,n],i)=><div className="stat" key={i}><div className="n">{n??"-"}</div><div className="l">{l}</div></div>)}</div>;
+}
+
+function Explore(){
+  const [skills,setSkills]=useState([]),[companies,setCompanies]=useState([]);
+  const [q,setQ]=useState(""),[skill,setSkill]=useState(""),[jobs,setJobs]=useState([]);
+  useEffect(()=>{api("/api/explore/skills?limit=15").then(setSkills);api("/api/explore/companies?limit=15").then(setCompanies);},[]);
+  const search=useCallback(()=>{
+    const p=new URLSearchParams();if(q)p.set("q",q);if(skill)p.set("skill",skill);
+    api("/api/explore/jobs?"+p.toString()).then(setJobs);
+  },[q,skill]);
+  useEffect(()=>{search();},[]);
+  const maxSkill=Math.max(1,...skills.map(s=>s.job_count));
+  return (<div>
+    <div className="card"><h2>Most in-demand skills</h2>
+      {skills.length===0&&<div className="mini">No data yet — run the pipeline.</div>}
+      {skills.map((s,i)=>(<div className="barrow" key={i}>
+        <span style={{width:120,cursor:"pointer"}} onClick={()=>{setSkill(s.skill);search();}}>{s.skill}</span>
+        <span className="bartrack"><span className="barfill" style={{width:(100*s.job_count/maxSkill)+"%"}}></span></span>
+        <span className="mini" style={{width:40,textAlign:"right"}}>{s.job_count}</span>
+      </div>))}
+    </div>
+    <div className="card"><h2>Companies hiring</h2>
+      {companies.length===0&&<div className="mini">No data yet.</div>}
+      {companies.map((c,i)=>(<div className="barrow" key={i}>
+        <span style={{flex:1}}>{c.company}</span>
+        <span className="mini">{c.open_positions} open · {c.remote_positions} remote</span>
+      </div>))}
+    </div>
+    <div className="card"><h2>Search openings</h2>
+      <div className="row">
+        <input placeholder="title or company" value={q} onChange={e=>setQ(e.target.value)} style={{flex:1}}/>
+        <input placeholder="skill (e.g. react)" value={skill} onChange={e=>setSkill(e.target.value)}/>
+        <button onClick={search}>Search</button>
+        <button className="ghost" onClick={()=>{setQ("");setSkill("");api("/api/explore/jobs").then(setJobs);}}>Clear</button>
+      </div>
+      {jobs.length===0&&<div className="mini">No matching jobs.</div>}
+      {jobs.map((j,i)=>(<div className="jobrow" key={i}>
+        <div>{j.standardized_title||"Untitled"} {j.is_remote&&<span className="pill">remote</span>}</div>
+        <div className="mini">{j.company||"—"} · {j.experience_years??"?"} yrs · {j.source}</div>
+        <div style={{marginTop:4}}>{(j.skills||[]).slice(0,10).map((s,k)=><span className="pill" key={k}>{s}</span>)}</div>
+      </div>))}
+    </div>
+  </div>);
+}
+
+function Manage(){
+  const [sources,setSources]=useState([]),[logs,setLogs]=useState([]),[running,setRunning]=useState(false);
+  const [f,setF]=useState({name:"",url:""});
+  const load=()=>{api("/api/sources").then(setSources);api("/api/logs?limit=30").then(setLogs);api("/api/runs").then(r=>setRunning(r.running));};
+  useEffect(()=>{load();const t=setInterval(load,4000);return()=>clearInterval(t);},[]);
+  const add=()=>{if(!f.name||!f.url)return;fetch("/api/sources",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(f)}).then(r=>{if(r.ok){setF({name:"",url:""});load();}});};
+  const toggle=(s)=>fetch("/api/sources/"+s.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({enabled:!s.enabled})}).then(load);
+  const del=(s)=>fetch("/api/sources/"+s.id,{method:"DELETE"}).then(load);
+  const run=()=>fetch("/api/runs",{method:"POST"}).then(load);
+  return(<div>
+    <div className="row"><button onClick={run} disabled={running}>{running?"Running…":"Run all enabled sources"}</button>{running&&<span className="mini">a run is in progress</span>}</div>
+    <div className="card"><h2>Add source</h2>
+      <div className="mini" style={{marginBottom:8}}>Just paste a job-listing URL. The pipeline auto-detects how to scrape it.</div>
+      <div className="row">
+        <input placeholder="name (e.g. bdjobs-it)" value={f.name} onChange={e=>setF({...f,name:e.target.value})}/>
+        <input placeholder="https://jobs.bdjobs.com/..." value={f.url} onChange={e=>setF({...f,url:e.target.value})} style={{flex:1}}/>
+        <button onClick={add}>Add</button>
+      </div>
+    </div>
+    <div className="card"><h2>Sources</h2>
+      {sources.map(s=>(<div className="src" key={s.id}>
+        <div><div>{s.name} <span className="pill">{s.type}</span></div><div className="mini">{s.url}</div></div>
+        <div style={{display:"flex",gap:8,alignItems:"center"}}>
+          <span className={"badge "+(s.enabled?"b-on":"b-off")}>{s.enabled?"enabled":"disabled"}</span>
+          <button className="ghost" onClick={()=>toggle(s)}>{s.enabled?"Disable":"Enable"}</button>
+          <button className="ghost" onClick={()=>del(s)}>Delete</button>
+        </div>
+      </div>))}
+    </div>
+    <div className="card"><h2>Recent logs</h2>
+      {logs.map(l=>(<div className="barrow" key={l.id}><span className={"st-"+l.status} style={{width:90}}>{l.status}</span><span className="mini" style={{width:80}}>{l.source}</span><span className="mini" style={{flex:1}}>{(l.detail||"").slice(0,60)}</span></div>))}
+    </div>
+  </div>);
+}
+
+function App(){
+  const [tab,setTab]=useState("explore");
+  return(<div className="wrap">
+    <h1>TalentPulse</h1>
+    <p className="sub">Bangladesh tech job market — skills demand & hiring companies for fresh CSE grads</p>
+    <Stats/>
+    <div className="tabs">
+      <button className={"tab"+(tab==="explore"?" on":"")} onClick={()=>setTab("explore")}>Explore</button>
+      <button className={"tab"+(tab==="manage"?" on":"")} onClick={()=>setTab("manage")}>Manage & ingest</button>
+    </div>
+    {tab==="explore"?<Explore/>:<Manage/>}
+  </div>);
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
