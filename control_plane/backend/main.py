@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from tpcore.warehouse import db
-from platform import pipeline
+from tpcore import pipeline
 
 app = FastAPI(title="TalentPulse Control Plane")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])

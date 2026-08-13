@@ -60,7 +60,7 @@ CREATE INDEX IF NOT EXISTS ix_job_skills_skill ON job_skills (skill_id);
 CREATE TABLE IF NOT EXISTS sources (
     id            SERIAL PRIMARY KEY,
     name          VARCHAR(120) UNIQUE NOT NULL,
-    type          VARCHAR(20) NOT NULL,          -- 'playwright' | 'api'
+    type          VARCHAR(20),          -- 'playwright' | 'api'
     url           TEXT NOT NULL,
     card_selector TEXT,                           -- CSS selector for playwright; nullable
     enabled       BOOLEAN DEFAULT TRUE,
